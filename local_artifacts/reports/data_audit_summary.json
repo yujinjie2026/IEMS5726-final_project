@@ -1,0 +1,64 @@
+{
+  "total_rows": 640,
+  "company_count": 20,
+  "quarter_count": 32,
+  "quarter_range": [
+    "2018Q1",
+    "2025Q4"
+  ],
+  "rows_per_company_min": 32,
+  "rows_per_company_max": 32,
+  "core_numeric_summary": {
+    "单季营业收入_元": {
+      "missing_count": 0,
+      "min": 541277387.3,
+      "median": 6274987065.0,
+      "max": 67083723226.0,
+      "non_positive_count": 0
+    },
+    "单季净利润_元": {
+      "missing_count": 0,
+      "min": -13513734108.0,
+      "median": 444349722.71,
+      "max": 7129059635.0,
+      "non_positive_count": 108
+    },
+    "单季归母净利润_元": {
+      "missing_count": 0,
+      "min": -11053045556.0,
+      "median": 334299713.225,
+      "max": 6255333821.0,
+      "non_positive_count": 118
+    },
+    "单季经营现金流净额_元": {
+      "missing_count": 0,
+      "min": -16749453377.0,
+      "median": 1311778821.0,
+      "max": 22024543598.0,
+      "non_positive_count": 53
+    },
+    "期末总资产_元": {
+      "missing_count": 0,
+      "min": 7223061206.0,
+      "median": 82487644192.0,
+      "max": 611790000000.0,
+      "non_positive_count": 0
+    },
+    "期末总负债_元": {
+      "missing_count": 0,
+      "min": 2389027435.0,
+      "median": 44698103272.0,
+      "max": 399272000000.0,
+      "non_positive_count": 0
+    }
+  },
+  "all_empty_columns": [],
+  "platform_counts": {},
+  "confirmed_count": 640,
+  "uncertain_count": 0,
+  "audit_notes_total": 0,
+  "pending_report_version_count": 0,
+  "pending_report_version_notes": [],
+  "scope_change_notes": [],
+  "dataset_path": "/Users/davidyu/Desktop/IEMS5726 final project/source_code/data/A股发电企业季度财务数据_2018-2025.csv"
+}

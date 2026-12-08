@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# OS & Editors
+.DS_Store
+.vscode/
+.idea/
+
+# Local runtime databases & instance files
+*.db
+*.sqlite
+*.sqlite3
+application/backend/instance/
+
+# Heavy or excluded submission artifacts (keep locally, never pack into ZIP)
+local_artifacts/models/*.pt
+local_artifacts/models/*.pth
+local_artifacts/models/*.ckpt
+local_artifacts/models/*.onnx
+local_artifacts/video/
+local_artifacts/submission/*.zip
+local_artifacts/submission/*.rar

@@ -1,0 +1,217 @@
+{
+  "rows_updated": 640,
+  "companies": 20,
+  "mismatch_count": 21,
+  "mismatches": [
+    {
+      "stock_code": "600027",
+      "company": "华电国际",
+      "quarter": "2024Q2",
+      "csv_rev": 22229152000.0,
+      "em_rev": 34918329000.0,
+      "rev_diff": 12689177000.0,
+      "em_netprofit": 1926409000.0,
+      "em_parent_netprofit": 1588032000.0
+    },
+    {
+      "stock_code": "600027",
+      "company": "华电国际",
+      "quarter": "2024Q3",
+      "csv_rev": 31629676000.0,
+      "em_rev": 40324980000.0,
+      "rev_diff": 8695304000.0,
+      "em_netprofit": 2623533000.0,
+      "em_parent_netprofit": 2105499000.0
+    },
+    {
+      "stock_code": "600027",
+      "company": "华电国际",
+      "quarter": "2024Q4",
+      "csv_rev": 28183197000.0,
+      "em_rev": 35306958000.0,
+      "rev_diff": 7123761000.0,
+      "em_netprofit": 697532000.0,
+      "em_parent_netprofit": 431484000.0
+    },
+    {
+      "stock_code": "601991",
+      "company": "大唐发电",
+      "quarter": "2023Q4",
+      "csv_rev": 31785083000.0,
+      "em_rev": 31807217000.0,
+      "rev_diff": 22134000.0,
+      "em_netprofit": -1089687000.0,
+      "em_parent_netprofit": -1468644000.0
+    },
+    {
+      "stock_code": "601991",
+      "company": "大唐发电",
+      "quarter": "2024Q1",
+      "csv_rev": 30737100000.0,
+      "em_rev": 30741060000.0,
+      "rev_diff": 3960000.0,
+      "em_netprofit": 1736282000.0,
+      "em_parent_netprofit": 1331488000.0
+    },
+    {
+      "stock_code": "601991",
+      "company": "大唐发电",
+      "quarter": "2024Q2",
+      "csv_rev": 27572741000.0,
+      "em_rev": 27576506000.0,
+      "rev_diff": 3765000.0,
+      "em_netprofit": 2550663000.0,
+      "em_parent_netprofit": 1776261000.0
+    },
+    {
+      "stock_code": "601991",
+      "company": "大唐发电",
+      "quarter": "2024Q3",
+      "csv_rev": 32675879000.0,
+      "em_rev": 32682394000.0,
+      "rev_diff": 6515000.0,
+      "em_netprofit": 2149298000.0,
+      "em_parent_netprofit": 1323292000.0
+    },
+    {
+      "stock_code": "601991",
+      "company": "大唐发电",
+      "quarter": "2024Q4",
+      "csv_rev": 32487909000.0,
+      "em_rev": 32473669000.0,
+      "rev_diff": -14240000.0,
+      "em_netprofit": 421643000.0,
+      "em_parent_netprofit": 75142000.0
+    },
+    {
+      "stock_code": "600021",
+      "company": "上海电力",
+      "quarter": "2023Q2",
+      "csv_rev": 9903875761.02,
+      "em_rev": 9951625097.52,
+      "rev_diff": 47749336.5,
+      "em_netprofit": 1062714858.57,
+      "em_parent_netprofit": 465792580.24
+    },
+    {
+      "stock_code": "600021",
+      "company": "上海电力",
+      "quarter": "2023Q3",
+      "csv_rev": 11200896591.68,
+      "em_rev": 11198029235.17,
+      "rev_diff": -2867356.510000229,
+      "em_netprofit": 1228139003.03,
+      "em_parent_netprofit": 675234034.17
+    },
+    {
+      "stock_code": "600021",
+      "company": "上海电力",
+      "quarter": "2023Q4",
+      "csv_rev": 10954709952.94,
+      "em_rev": 10909827972.95,
+      "rev_diff": -44881979.98999977,
+      "em_netprofit": 412344894.3,
+      "em_parent_netprofit": 116609052.93
+    },
+    {
+      "stock_code": "600578",
+      "company": "京能电力",
+      "quarter": "2023Q4",
+      "csv_rev": 9229268242.79,
+      "em_rev": 9604898137.05,
+      "rev_diff": 375629894.2599983,
+      "em_netprofit": 169226549.71,
+      "em_parent_netprofit": 52583230.1
+    },
+    {
+      "stock_code": "000543",
+      "company": "皖能电力",
+      "quarter": "2025Q2",
+      "csv_rev": 6765536973.43,
+      "em_rev": 7287162296.06,
+      "rev_diff": 521625322.6300001,
+      "em_netprofit": 1050798439.08,
+      "em_parent_netprofit": 683736094.54
+    },
+    {
+      "stock_code": "000543",
+      "company": "皖能电力",
+      "quarter": "2025Q3",
+      "csv_rev": 8587444363.31,
+      "em_rev": 8889321381.56,
+      "rev_diff": 301877018.24999905,
+      "em_netprofit": 1306284815.77,
+      "em_parent_netprofit": 884269488.92
+    },
+    {
+      "stock_code": "000543",
+      "company": "皖能电力",
+      "quarter": "2025Q4",
+      "csv_rev": 5533088799.48,
+      "em_rev": 4709586458.6,
+      "rev_diff": -823502340.8799992,
+      "em_netprofit": 138781944.75,
+      "em_parent_netprofit": 137522077.67
+    },
+    {
+      "stock_code": "600863",
+      "company": "华能蒙电",
+      "quarter": "2025Q2",
+      "csv_rev": 5180911482.99,
+      "em_rev": 5181220877.1,
+      "rev_diff": 309394.11000061035,
+      "em_netprofit": 1299675429.82,
+      "em_parent_netprofit": 997517085.61
+    },
+    {
+      "stock_code": "600863",
+      "company": "华能蒙电",
+      "quarter": "2025Q3",
+      "csv_rev": 5430306788.09,
+      "em_rev": 5441245443.72,
+      "rev_diff": 10938655.630000114,
+      "em_netprofit": 962325281.26,
+      "em_parent_netprofit": 698891236.11
+    },
+    {
+      "stock_code": "600863",
+      "company": "华能蒙电",
+      "quarter": "2025Q4",
+      "csv_rev": 4990860257.65,
+      "em_rev": 4979612207.91,
+      "rev_diff": -11248049.739999771,
+      "em_netprofit": -193601603.86,
+      "em_parent_netprofit": -124268993.74
+    },
+    {
+      "stock_code": "000899",
+      "company": "赣能股份",
+      "quarter": "2025Q2",
+      "csv_rev": 1560701945.12,
+      "em_rev": 1571015860.76,
+      "rev_diff": 10313915.640000105,
+      "em_netprofit": 228832367.24,
+      "em_parent_netprofit": 232384115.81
+    },
+    {
+      "stock_code": "000899",
+      "company": "赣能股份",
+      "quarter": "2025Q3",
+      "csv_rev": 2138698685.55,
+      "em_rev": 2147875190.67,
+      "rev_diff": 9176505.120000124,
+      "em_netprofit": 441130193.14,
+      "em_parent_netprofit": 430398667.06
+    },
+    {
+      "stock_code": "000899",
+      "company": "赣能股份",
+      "quarter": "2025Q4",
+      "csv_rev": 2228990552.91,
+      "em_rev": 2209500132.15,
+      "rev_diff": -19490420.759999752,
+      "em_netprofit": 205461989.0,
+      "em_parent_netprofit": 150848826.6
+    }
+  ]
+}
