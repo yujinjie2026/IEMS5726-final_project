@@ -26,18 +26,16 @@ IEMS5726 final project/
 │       ├── data_audit.py
 │       ├── experiment.py                          # Integration entry for AE 100/500 & PCA
 │       └── visualize.py                           # Exploratory & result visualizations
-├── application/                                   # [PACKED] Interactive web application
+├── application/                                   # [PACKED] FastAPI + Jinja2 web application
 │   ├── README.md
 │   ├── requirements.txt
 │   ├── MODEL_LINK.md                              # Public download link for trained weights
 │   ├── backend/
-│   │   ├── app.py                                 # Flask REST API & static server
-│   │   ├── db.py                                  # SQLite schema & CSV/ranking loader
-│   │   └── model_service.py                       # Weight detector + PCA/AE perturbation simulator
-│   └── frontend/
-│       ├── index.html                             # 4-tab interactive dashboard
-│       ├── styles.css
-│       └── app.js
+│   │   ├── app.py                                 # FastAPI routes, Jinja2 & Matplotlib/Seaborn PNGs
+│   │   ├── db.py                                  # SQLite schema & CSV/verified-case loader
+│   │   └── model_service.py                       # PyTorch AE-500/100 + PCA scoring & simulator
+│   ├── templates/                                 # Jinja2 HTML templates (index, company, simulate)
+│   └── static/                                    # Stylesheet (styles.css)
 ├── scripts/
 │   └── pack_submission.py                         # Validates & builds compliant ZIP
 └── local_artifacts/                               # [NOT PACKED] Heavy weights, figures, reports, videos
@@ -69,11 +67,13 @@ MPLCONFIGDIR=/tmp/mpl_iems5726 /opt/anaconda3/bin/python source_code/src/visuali
 /opt/anaconda3/bin/python source_code/src/experiment.py --check
 ```
 
-### Launch the Web Application
+### Launch the Web Application (FastAPI + Jinja2)
 ```bash
-/opt/anaconda3/bin/python application/backend/app.py --host 127.0.0.1 --port 5050
+./start_app.command
+# Or run directly:
+python application/backend/app.py
 ```
-Then open `http://127.0.0.1:5050` in your browser.
+On macOS, you can also double-click `start_app.command` in Finder. It automatically selects a working Python interpreter and free port (default `8080`), sets `MPLCONFIGDIR`, and opens the browser once ready (pass `--no-browser` for headless/server use).
 
 ### Validate & Package Submission ZIP
 ```bash

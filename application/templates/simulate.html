@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% block title %}扰动模拟 · A股发电企业财报异常复核{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>2025 现金流受控扰动模拟</h2>
+      <p class="panel-sub">固定已训练参数与同行中位数，对选定公司季度注入现金流或营收冲击，观察 PCA 基线与 AE-500 排名敏感度差异。</p>
+    </div>
+  </div>
+
+  <form method="post" action="/simulate" id="simulate-form" class="toolbar">
+    <div class="toolbar-group">
+      <label class="field">
+        <span>目标公司</span>
+        <select name="stock_code">
+          {% for code, cname in companies_all %}
+            <option value="{{ code }}" {% if code == form_code %}selected{% endif %}>{{ code }} {{ cname }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>2025 季度</span>
+        <select name="quarter">
+          {% for q in quarters_2025 %}
+            <option value="{{ q }}" {% if q == form_quarter %}selected{% endif %}>{{ q }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>经营现金流变动（占当季营收 %）</span>
+        <input type="number" id="ocf-shock-input" name="ocf_shock_rev_pct" value="{{ form_ocf_shock }}" step="5" min="-80" max="80" />
+      </label>
+      <label class="field">
+        <span>营收变动（%）</span>
+        <input type="number" id="rev-shock-input" name="rev_shock_pct" value="{{ form_rev_shock }}" step="5" min="-50" max="50" />
+      </label>
+      <div class="toolbar-actions">
+        <button type="submit" class="btn-primary">运行模拟</button>
+      </div>
+    </div>
+  </form>
+
+  <div class="preset-row" aria-label="快捷实验预设">
+    <span class="preset-label">实验预设：</span>
+    <button type="button" class="preset-btn" data-ocf="-20" data-rev="0">标准实验（现金流 −20% 营收）</button>
+    <button type="button" class="preset-btn" data-ocf="-40" data-rev="0">强现金流冲击（−40% 营收）</button>
+    <button type="button" class="preset-btn" data-ocf="-20" data-rev="15">复合冲击（现金流 −20% + 营收 +15%）</button>
+  </div>
+
+  {% if error_msg %}
+    <div class="alert-error">{{ error_msg }}</div>
+  {% endif %}
+</section>
+
+{% if result %}
+{% set pca_b = ((result.pca.before.rank_2025 - 1) / 79.0) * 100 %}
+{% set pca_a = ((result.pca.after.rank_2025 - 1) / 79.0) * 100 %}
+{% set pca_left = [pca_b, pca_a]|min %}
+{% set pca_width = (pca_b - pca_a)|abs %}
+
+{% set ae_b = ((result.ae_500.before.rank_2025 - 1) / 79.0) * 100 %}
+{% set ae_a = ((result.ae_500.after.rank_2025 - 1) / 79.0) * 100 %}
+{% set ae_left = [ae_b, ae_a]|min %}
+{% set ae_width = (ae_b - ae_a)|abs %}
+
+<section class="panel compare-split">
+  <div class="compare-col">
+    <div class="compare-head">
+      <h3>PCA 基线响应（3 → 2 → 3）</h3>
+      <div class="compare-head-tags">
+        <span class="tag tag-self">线性基线</span>
+        {% if result.pca.after.rank_2025 <= 10 %}
+          <span class="tag tag-hit">进入 2025 前 10</span>
+        {% else %}
+          <span class="tag tag-neutral">未进前 10</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="compare-metrics">
+      <div>
+        <div class="compare-label">2025 全年排名变化（80 条）</div>
+        <div class="compare-val mono">#{{ result.pca.before.rank_2025 }} → #{{ result.pca.after.rank_2025 }}</div>
+        <div class="compare-sub">名次变化 <strong class="mono">{{ "%+d"|format(result.pca.rank_shift) }}</strong> 位</div>
+      </div>
+      <div>
+        <div class="compare-label">重构 MSE 变化</div>
+        <div class="compare-val mono">{{ "%.4f"|format(result.pca.before.mse) }} → {{ "%.4f"|format(result.pca.after.mse) }}</div>
+        <div class="compare-sub">增量 <strong class="mono">{{ "%+.4f"|format(result.pca.mse_delta) }}</strong> · 主导：{{ result.pca.after.dominant_feature }}</div>
+      </div>
+    </div>
+    <div class="rank-track-wrap" aria-label="PCA 1至80名次位置变化">
+      <div class="rank-track-legend">
+        <span>第 1 名（高异常 · 左侧绿区为前 10）</span>
+        <span>第 80 名</span>
+      </div>
+      <div class="rank-track">
+        <div class="rank-zone-top10"></div>
+        <div class="rank-shift-span" style="left: {{ pca_left|round(2) }}%; width: {{ pca_width|round(2) }}%;"></div>
+        <span class="rank-dot-before" style="left: {{ pca_b|round(2) }}%;" title="扰动前 #{{ result.pca.before.rank_2025 }}"></span>
+        <span class="rank-dot-after {% if result.pca.after.rank_2025 <= 10 %}is-hit{% endif %}" style="left: {{ pca_a|round(2) }}%;" title="扰动后 #{{ result.pca.after.rank_2025 }}"></span>
+      </div>
+      <div class="rank-track-foot mono">
+        <span>空心点：扰动前 #{{ result.pca.before.rank_2025 }}</span>
+        <span>实心点：扰动后 #{{ result.pca.after.rank_2025 }}</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="compare-col">
+    <div class="compare-head">
+      <h3>AE-500 主模型响应</h3>
+      <div class="compare-head-tags">
+        <span class="tag tag-scope">非线性自编码器</span>
+        {% if result.ae_500.after.rank_2025 <= 10 %}
+          <span class="tag tag-hit">进入 2025 前 10</span>
+        {% else %}
+          <span class="tag tag-neutral">未进前 10</span>
+        {% endif %}
+      </div>
+    </div>
+    <div class="compare-metrics">
+      <div>
+        <div class="compare-label">2025 全年排名变化（80 条）</div>
+        <div class="compare-val mono">#{{ result.ae_500.before.rank_2025 }} → #{{ result.ae_500.after.rank_2025 }}</div>
+        <div class="compare-sub">名次变化 <strong class="mono">{{ "%+d"|format(result.ae_500.rank_shift) }}</strong> 位</div>
+      </div>
+      <div>
+        <div class="compare-label">重构 MSE 变化</div>
+        <div class="compare-val mono">{{ "%.4f"|format(result.ae_500.before.mse) }} → {{ "%.4f"|format(result.ae_500.after.mse) }}</div>
+        <div class="compare-sub">增量 <strong class="mono">{{ "%+.4f"|format(result.ae_500.mse_delta) }}</strong> · 主导：{{ result.ae_500.after.dominant_feature }}</div>
+      </div>
+    </div>
+    <div class="rank-track-wrap" aria-label="AE-500 1至80名次位置变化">
+      <div class="rank-track-legend">
+        <span>第 1 名（高异常 · 左侧绿区为前 10）</span>
+        <span>第 80 名</span>
+      </div>
+      <div class="rank-track">
+        <div class="rank-zone-top10"></div>
+        <div class="rank-shift-span" style="left: {{ ae_left|round(2) }}%; width: {{ ae_width|round(2) }}%;"></div>
+        <span class="rank-dot-before" style="left: {{ ae_b|round(2) }}%;" title="扰动前 #{{ result.ae_500.before.rank_2025 }}"></span>
+        <span class="rank-dot-after {% if result.ae_500.after.rank_2025 <= 10 %}is-hit{% endif %}" style="left: {{ ae_a|round(2) }}%;" title="扰动后 #{{ result.ae_500.after.rank_2025 }}"></span>
+      </div>
+      <div class="rank-track-foot mono">
+        <span>空心点：扰动前 #{{ result.ae_500.before.rank_2025 }}</span>
+        <span>实心点：扰动后 #{{ result.ae_500.after.rank_2025 }}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>
+        <span class="code-tag">{{ result.stock_code }}</span>
+        {{ result.company_name }} · {{ result.report_quarter }} 扰动前后指标对照
+      </h2>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>对比状态</th>
+          <th class="num">单季营收（亿元）</th>
+          <th class="num">单季经营现金流（亿元）</th>
+          <th class="num">盈利现金差率</th>
+          <th class="num">营收同比</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>扰动前（原始核对数据）</td>
+          <td class="num mono">{{ "%.2f"|format(result.metrics_before.revenue_yi) }}</td>
+          <td class="num mono">{{ "%.2f"|format(result.metrics_before.ocf_yi) }}</td>
+          <td class="num mono">{{ "%+.2f%%"|format(result.metrics_before.accrual_ratio_pct) }}</td>
+          <td class="num mono">{{ "%+.2f%%"|format(result.metrics_before.rev_yoy_pct) }}</td>
+        </tr>
+        <tr class="row-selected">
+          <td><strong>扰动后（现金流 {{ "%+.1f%%"|format(result.ocf_shock_rev_pct) }} 营收）</strong></td>
+          <td class="num mono">{{ "%.2f"|format(result.metrics_after.revenue_yi) }}</td>
+          <td class="num mono">{{ "%.2f"|format(result.metrics_after.ocf_yi) }}</td>
+          <td class="num mono">{{ "%+.2f%%"|format(result.metrics_after.accrual_ratio_pct) }}</td>
+          <td class="num mono">{{ "%+.2f%%"|format(result.metrics_after.rev_yoy_pct) }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<script>
+  (function () {
+    const form = document.getElementById("simulate-form");
+    const ocfInput = document.getElementById("ocf-shock-input");
+    const revInput = document.getElementById("rev-shock-input");
+    if (!form || !ocfInput || !revInput) return;
+    document.querySelectorAll(".preset-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        ocfInput.value = btn.getAttribute("data-ocf") || "-20";
+        revInput.value = btn.getAttribute("data-rev") || "0";
+        form.submit();
+      });
+    });
+  })();
+</script>
+{% endblock %}

@@ -20,6 +20,7 @@ from config import FIGURES_DIR, REPORTS_DIR
 from data_audit import load_financial_panel
 
 plt.rcParams["font.sans-serif"] = [
+    "Microsoft YaHei",
     "PingFang SC",
     "Heiti TC",
     "Arial Unicode MS",

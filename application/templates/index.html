@@ -1,0 +1,289 @@
+{% extends "base.html" %}
+{% block title %}异常排名 · A股发电企业财报异常复核{% endblock %}
+
+{% block content %}
+<section class="summary-strip" aria-label="系统概览">
+  <div class="summary-item">
+    <div class="summary-label">样本规模</div>
+    <div class="summary-value">
+      {{ overview.total_records }}<span class="summary-inline">条（{{ overview.company_count }}家 × {{ overview.quarter_count }}季）</span>
+    </div>
+  </div>
+  <div class="summary-item">
+    <div class="summary-label">当前范围</div>
+    <div class="summary-value">
+      {{ "2025 全年" if selected_quarter == "2025_ALL" else selected_quarter }}<span class="summary-inline">{{ ranking_data.count }}条</span>
+    </div>
+  </div>
+  <div class="summary-item">
+    <div class="summary-label">原报核实</div>
+    <div class="summary-value">
+      {{ overview.verified_cases_count }}<span class="summary-inline">项（2025 Top 5）</span>
+    </div>
+  </div>
+  <div class="summary-item">
+    <div class="summary-label">当前模型</div>
+    <div class="summary-value">
+      {% if selected_model == "pca" %}
+        PCA<span class="summary-inline">线性基线</span>
+      {% elif selected_model == "ae_100" %}
+        AE-100<span class="summary-inline">100轮对照</span>
+      {% else %}
+        AE-500<span class="summary-inline">主模型</span>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{ "2025 全年" if selected_quarter == "2025_ALL" else selected_quarter }} 异常复核排名</h2>
+      <p class="panel-sub">按同业偏离重构误差（MSE）从高到低排序，点击公司名称查看走势图与原报出处。</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <form method="get" action="/" class="toolbar-group">
+      <label class="field">
+        <span>报告期</span>
+        <select name="quarter">
+          {% for q in quarters_desc %}
+            <option value="{{ q }}" {% if q == selected_quarter %}selected{% endif %}>
+              {{ "2025 全年（80 条）" if q == "2025_ALL" else q }}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="field">
+        <span>排序模型</span>
+        <select name="model">
+          {% for mkey, mlabel in model_labels.items() %}
+            <option value="{{ mkey }}" {% if mkey == selected_model %}selected{% endif %}>{{ mlabel }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <div class="toolbar-actions">
+        <button type="submit" class="btn-primary">查询</button>
+        {% if selected_model != "pca" %}
+          <a href="/?quarter={{ selected_quarter }}&model=pca" class="btn-link">对比 PCA 基线 →</a>
+        {% else %}
+          <a href="/?quarter={{ selected_quarter }}&model=ae_500" class="btn-link">切回 AE-500 →</a>
+        {% endif %}
+      </div>
+    </form>
+
+    <div class="toolbar-filter">
+      <input type="search" id="company-search" class="search-input" placeholder="筛选代码或公司名…" aria-label="按代码或公司名称筛选" />
+      <label class="filter-check">
+        <input type="checkbox" id="verified-only" />
+        <span>仅看原报核实</span>
+      </label>
+    </div>
+  </div>
+
+  {% set max_score = ranking_data["items"][0].score if ranking_data["items"] else 1.0 %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>排名</th>
+          <th>代码 / 公司</th>
+          {% if selected_quarter == "2025_ALL" %}
+            <th>季度</th>
+          {% endif %}
+          <th class="num">重构 MSE</th>
+          <th>主导偏离指标</th>
+          <th class="num">营收同比</th>
+          <th class="num">盈利现金差率</th>
+          <th class="num">负债率变化</th>
+          <th>原报核实</th>
+        </tr>
+      </thead>
+      <tbody id="ranking-tbody">
+        {% for row in ranking_data["items"] %}
+          {% set is_extra = selected_quarter == "2025_ALL" and loop.index > 20 %}
+          {% set bar_pct = ((row.score / max_score) * 100) if max_score > 0 else 0 %}
+          <tr class="ranking-row {% if is_extra %}extra-row is-hidden{% endif %}"
+              data-search="{{ row.stock_code }} {{ row.company_name }}"
+              data-verified="{{ '1' if row.verified_case else '0' }}"
+              data-extra="{{ '1' if is_extra else '0' }}">
+            <td>
+              {% if row.rank <= 5 %}
+                <span class="rank-badge-top5">#{{ row.rank }}</span>
+              {% else %}
+                <span class="rank-num">#{{ row.rank }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <a class="company-link" href="/company/{{ row.stock_code }}?quarter={{ row.report_quarter }}&model={{ selected_model }}">
+                <span class="code-tag">{{ row.stock_code }}</span>
+                <span>{{ row.company_name }}</span>
+              </a>
+            </td>
+            {% if selected_quarter == "2025_ALL" %}
+              <td class="mono">{{ row.report_quarter }}</td>
+            {% endif %}
+            <td class="num">
+              <div class="mse-cell">
+                <span class="mono">{{ "%.4f"|format(row.score) }}</span>
+                <span class="mse-bar-track" aria-hidden="true">
+                  <span class="mse-bar-fill {% if row.rank <= 5 %}is-top5{% endif %}" style="width: {{ [bar_pct, 6]|max|round(1) }}%"></span>
+                </span>
+              </div>
+            </td>
+            <td><span class="tag tag-neutral">{{ row.dominant_feature }}</span></td>
+            <td class="num">
+              <div class="metric-stack">
+                <span class="metric-main">{{ "%+.1f%%"|format(row.rev_yoy_pct) }}</span>
+                <span class="metric-sub mono">差 {{ "%+.1fpp"|format(row.peer_dev_rev_pp) }}</span>
+              </div>
+            </td>
+            <td class="num">
+              <div class="metric-stack">
+                <span class="metric-main">{{ "%+.1f%%"|format(row.accrual_ratio_pct) }}</span>
+                <span class="metric-sub mono">差 {{ "%+.1fpp"|format(row.peer_dev_accrual_pp) }}</span>
+              </div>
+            </td>
+            <td class="num">
+              <div class="metric-stack">
+                <span class="metric-main">{{ "%+.2fpp"|format(row.debt_ratio_yoy_pp) }}</span>
+                <span class="metric-sub mono">差 {{ "%+.2fpp"|format(row.peer_dev_debt_pp) }}</span>
+              </div>
+            </td>
+            <td>
+              {% if row.verified_case %}
+                <a class="tag {% if row.verified_case.cause_category == '报表口径差异' %}tag-scope{% else %}tag-self{% endif %}"
+                   href="/company/{{ row.stock_code }}?quarter={{ row.report_quarter }}&model={{ selected_model }}">
+                  {{ row.verified_case.cause_category }}
+                </a>
+              {% else %}
+                <span class="muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        <tr id="empty-filter-row" class="is-hidden">
+          <td colspan="{{ 9 if selected_quarter == '2025_ALL' else 8 }}" class="empty-cell">
+            未找到匹配的记录。<button type="button" id="reset-filter-btn" class="btn-outline" style="margin-left: 10px;">清空筛选</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="table-footer">
+    <span class="muted" id="row-count-note">
+      {% if selected_quarter == "2025_ALL" and ranking_data.count > 20 %}
+        当前展示前 20 条高分复核记录（共 {{ ranking_data.count }} 条）
+      {% else %}
+        共 {{ ranking_data.count }} 条记录
+      {% endif %}
+    </span>
+    {% if selected_quarter == "2025_ALL" and ranking_data.count > 20 %}
+      <button type="button" class="btn-outline" id="toggle-rows-btn">展开全部 {{ ranking_data.count }} 条</button>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>2025 原报核实案例（{{ overview.verified_cases_count }} 项）</h2>
+      <p class="panel-sub">汇总 PCA 与 AE-500 前 5 名去重候选，点击卡片跳转至公司详图与定期报告原文摘录。</p>
+    </div>
+  </div>
+  <div class="cases-grid">
+    {% for vc in verified_cases %}
+      <a class="case-item" href="/company/{{ vc.stock_code }}?quarter={{ vc.report_quarter }}&model={{ selected_model }}">
+        <div class="case-top">
+          <span class="case-title">
+            <span class="code-tag">{{ vc.stock_code }}</span>
+            <span>{{ vc.company_name }}</span>
+          </span>
+          <span class="tag {% if vc.cause_category == '报表口径差异' %}tag-scope{% else %}tag-self{% endif %}">
+            {{ vc.cause_category }}
+          </span>
+        </div>
+        <div class="case-meta mono">{{ vc.report_quarter }} · PCA #{{ vc.pca_rank }} / AE #{{ vc.ae500_rank }}</div>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{ heatmap_year }} 年同业异常分布热力图</h2>
+      <p class="panel-sub">展示 {{ heatmap_year }} 年各季度全部 20 家公司在当前模型（{{ ranking_data.model_label }}）下的重构误差水平。</p>
+    </div>
+  </div>
+  <div class="chart-frame">
+    <img src="/charts/heatmap.png?model={{ selected_model }}&year={{ heatmap_year }}" alt="公司季度异常热力图" />
+  </div>
+</section>
+
+<script>
+  (function () {
+    const searchInput = document.getElementById("company-search");
+    const verifiedOnly = document.getElementById("verified-only");
+    const toggleBtn = document.getElementById("toggle-rows-btn");
+    const note = document.getElementById("row-count-note");
+    const emptyRow = document.getElementById("empty-filter-row");
+    const resetBtn = document.getElementById("reset-filter-btn");
+    const rows = Array.from(document.querySelectorAll("#ranking-tbody tr.ranking-row"));
+    const total = rows.length;
+    let expanded = false;
+
+    function applyTableFilters() {
+      const query = (searchInput ? searchInput.value.trim().toLowerCase() : "");
+      const onlyVerified = verifiedOnly ? verifiedOnly.checked : false;
+      const filtering = query.length > 0 || onlyVerified;
+      let visibleCount = 0;
+
+      rows.forEach(function (row) {
+        const hay = (row.getAttribute("data-search") || "").toLowerCase();
+        const isVerified = row.getAttribute("data-verified") === "1";
+        const isExtra = row.getAttribute("data-extra") === "1";
+        const matchesFilter = (!query || hay.indexOf(query) !== -1) && (!onlyVerified || isVerified);
+        const show = filtering ? matchesFilter : (expanded || !isExtra);
+        row.classList.toggle("is-hidden", !show);
+        if (show) visibleCount += 1;
+      });
+
+      if (emptyRow) {
+        emptyRow.classList.toggle("is-hidden", visibleCount > 0);
+      }
+      if (toggleBtn) {
+        toggleBtn.classList.toggle("is-hidden", filtering);
+        toggleBtn.textContent = expanded ? "收起至前 20 条" : "展开全部 " + total + " 条";
+      }
+      if (note) {
+        if (filtering) {
+          note.textContent = "筛选结果：" + visibleCount + " / " + total + " 条记录";
+        } else if (toggleBtn && !expanded) {
+          note.textContent = "当前展示前 20 条高分复核记录（共 " + total + " 条）";
+        } else {
+          note.textContent = "已展示全部 " + total + " 条记录";
+        }
+      }
+    }
+
+    if (searchInput) searchInput.addEventListener("input", applyTableFilters);
+    if (verifiedOnly) verifiedOnly.addEventListener("change", applyTableFilters);
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", function () {
+        expanded = !expanded;
+        applyTableFilters();
+      });
+    }
+    if (resetBtn) {
+      resetBtn.addEventListener("click", function () {
+        if (searchInput) searchInput.value = "";
+        if (verifiedOnly) verifiedOnly.checked = false;
+        applyTableFilters();
+      });
+    }
+  })();
+</script>
+{% endblock %}

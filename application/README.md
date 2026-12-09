@@ -1,24 +1,18 @@
-# Application — PowerFin-AE Interactive Screening Dashboard
+# Application — PowerFin-AE (FastAPI + Jinja2)
 
 ## 1. System Architecture
 
-1. **Data & Storage Layer (`backend/db.py`)**: SQLite (`instance/financial_panel.db`) initialized automatically from the finalized 13-column 640-row A-share power generation panel (`A股发电企业季度财务数据_2018-2025.csv`, `2018Q1–2025Q4`, 20 companies), storing core financials (including `net_profit` and `parent_net_profit`) and derived ratios (`debt_ratio`, `ocf_to_revenue`, `accrual_ratio`).
-2. **Inference & API Layer (`backend/app.py`, `backend/model_service.py`)**: Flask REST API that detects trained Autoencoder checkpoints (`local_artifacts/models/weights_*.pt`) and experiment rankings (`local_artifacts/reports/rankings*.csv`). When AE weights are not yet imported locally, it serves a real **PCA baseline preview** (`StandardScaler` + `PCA` fitted on `2018–2024`) for 2025 anomaly screening and live cash-flow perturbation simulation, while transparently reporting `pending_model_import`.
-3. **Frontend Layer (`frontend/`)**: Dependency-free HTML/CSS/JS dashboard with inline SVG charts and four interactive views (2025 Screening Rankings, Company Financial Explorer, Cash-Flow Perturbation Simulator, and Data Audit Notes).
+1. **Data & Storage Layer (`backend/db.py`)**: SQLite (`instance/financial_panel.db`) seeded automatically from `source_code/data/A股发电企业季度财务数据_2018-2025.csv` (640 rows × 13 cols) and `source_code/data/verified_cases_2025.json` (9 verified 2025 Top-5 filing provenances).
+2. **Model & Visualization Layer (`backend/model_service.py`)**: Loads `local_artifacts/models/weights_500.pt` and `weights_100.pt` (`weights_only=True`) alongside `scikit-learn` PCA baseline and `StandardScaler` trained on `2019–2023`; falls back cleanly to PCA if checkpoints are not yet downloaded locally. Renders Matplotlib + Seaborn PNGs on demand (historical line chart, same-quarter peer boxplot, and company × quarter heatmap).
+3. **Web & API Layer (`backend/app.py`, `templates/`, `static/`)**:
+   - `GET /`: Quarter & Model selection form (`2025_ALL` or any single quarter `2019Q1–2025Q4`; `AE-500`, `AE-100`, or `PCA`), anomaly rankings table, 9 verified Top-5 badges, and live Seaborn Company × Quarter Heatmap.
+   - `GET /company/{stock_code}`: Selected quarter 3-indicator vs 19-peer median cards, verified official filing provenance, live Matplotlib history line chart, and live Seaborn same-quarter peer boxplot.
+   - `GET/POST /simulate`: Live `-20% * Revenue` operating cash flow perturbation test comparing PCA vs PyTorch AE-500 rank jumps.
 
 ## 2. Quick Start
 
 ```bash
-/opt/anaconda3/bin/python backend/app.py --host 127.0.0.1 --port 5050
+python application/backend/app.py
 ```
-Open `http://127.0.0.1:5050` in your browser.
 
-## 3. REST API Endpoints
-
-- `GET /api/health`: Service status, DB record count, and AE weight/ranking availability.
-- `GET /api/overview`: Industry-level KPIs and quarterly revenue/OCF aggregates (`2018Q1–2025Q4`).
-- `GET /api/companies`: List of 20 power generation companies with `2025Q4` snapshot metrics.
-- `GET /api/companies/<stock_code>`: 32-quarter time series and audit notes for one company.
-- `GET /api/audit-notes?pending_only=1`: Reconciliation notes (`0` pending after full 640/640 verification).
-- `GET /api/rankings`: 2025 anomaly screening rankings (80 company-quarters).
-- `POST /api/simulate`: Interactive perturbation test (`stock_code`, `quarter`, `ocf_delta_pct`, `rev_delta_pct`).
+The command automatically selects a free port (default `8080`), configures `MPLCONFIGDIR`, and opens the browser once the server is ready (pass `--no-browser` for headless/server use).

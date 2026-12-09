@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}{{ detail.stock_code }} {{ detail.company_name }} · A股发电企业财报异常复核{% endblock %}
+
+{% block content %}
+<div class="crumb-bar">
+  <a href="/?quarter={{ selected_quarter }}&model={{ selected_model }}" class="btn-outline">← 返回 {{ selected_quarter }} 排名</a>
+  <form method="get" action="/company/{{ detail.stock_code }}" class="inline-switcher">
+    <label class="field-inline">
+      <span>切换季度</span>
+      <select name="quarter" class="inline-select" onchange="this.form.submit()">
+        {% for q in company_quarters %}
+          <option value="{{ q }}" {% if q == selected_quarter %}selected{% endif %}>{{ q }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label class="field-inline">
+      <span>评估模型</span>
+      <select name="model" class="inline-select" onchange="this.form.submit()">
+        {% for mkey, mlabel in model_labels.items() %}
+          <option value="{{ mkey }}" {% if mkey == selected_model %}selected{% endif %}>{{ mlabel }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+</div>
+
+<section class="panel">
+  <div class="masthead-top">
+    <div>
+      <div class="masthead-title">
+        <h1>{{ detail.company_name }}</h1>
+        <span class="code-tag">{{ detail.stock_code }}</span>
+        <span class="tag tag-neutral mono">{{ selected_quarter }}</span>
+      </div>
+      <div class="masthead-facts">
+        <span>单季营收 <strong>{{ "%.2f"|format(detail.snapshot.revenue_yi) }} 亿</strong></span>
+        <span>净利润 <strong>{{ "%.2f"|format(detail.snapshot.net_profit_yi) }} 亿</strong></span>
+        <span>经营现金流 <strong>{{ "%.2f"|format(detail.snapshot.ocf_yi) }} 亿</strong></span>
+        <span>期末负债率 <strong>{{ "%.2f%%"|format(detail.snapshot.debt_ratio_pct) }}</strong></span>
+      </div>
+    </div>
+    <a class="btn-primary" href="/simulate?code={{ detail.stock_code }}&quarter={{ selected_quarter if selected_quarter.startswith('2025') else '2025Q4' }}">在扰动模拟器中测试 →</a>
+  </div>
+
+  <div class="masthead-metrics">
+    <div class="masthead-cell">
+      <div class="summary-label">营收同比（vs 19 家中位数）</div>
+      <div class="summary-value mono">{{ "%+.2f%%"|format(detail.snapshot.rev_yoy_pct) }}</div>
+      <div class="summary-note">同行 {{ "%+.2f%%"|format(detail.snapshot.rev_peer_med_pct) }} · 差 <strong class="mono">{{ "%+.2fpp"|format(detail.snapshot.rev_gap_pp) }}</strong></div>
+    </div>
+    <div class="masthead-cell">
+      <div class="summary-label">盈利现金差率</div>
+      <div class="summary-value mono">{{ "%+.2f%%"|format(detail.snapshot.accrual_ratio_pct) }}</div>
+      <div class="summary-note">同行 {{ "%+.2f%%"|format(detail.snapshot.accrual_peer_med_pct) }} · 差 <strong class="mono">{{ "%+.2fpp"|format(detail.snapshot.accrual_gap_pp) }}</strong></div>
+    </div>
+    <div class="masthead-cell">
+      <div class="summary-label">资产负债率同比变化</div>
+      <div class="summary-value mono">{{ "%+.2fpp"|format(detail.snapshot.debt_ratio_yoy_pp) }}</div>
+      <div class="summary-note">同行 {{ "%+.2fpp"|format(detail.snapshot.debt_peer_med_pp) }} · 差 <strong class="mono">{{ "%+.2fpp"|format(detail.snapshot.debt_gap_pp) }}</strong></div>
+    </div>
+    <div class="masthead-cell">
+      <div class="summary-label">当季双模型排名</div>
+      <div class="summary-value mono">AE #{{ detail.snapshot.ae500_qrank }} / PCA #{{ detail.snapshot.pca_qrank }}</div>
+      <div class="summary-note">主导：{{ detail.snapshot.ae500_dom }}（AE） / {{ detail.snapshot.pca_dom }}（PCA）</div>
+    </div>
+  </div>
+</section>
+
+<section class="panel {% if detail.verified_case %}{% if detail.verified_case.cause_category == '报表口径差异' %}provenance-scope{% else %}provenance-self{% endif %}{% endif %}">
+  <div class="panel-head">
+    <div>
+      <h2>原报核对与出处说明（{{ selected_quarter }}）</h2>
+    </div>
+    {% if detail.verified_case %}
+      <span class="tag {% if detail.verified_case.cause_category == '报表口径差异' %}tag-scope{% else %}tag-self{% endif %}">
+        {{ detail.verified_case.cause_category }}
+      </span>
+    {% endif %}
+  </div>
+
+  {% if detail.verified_case %}
+    <div class="provenance-body">
+      <p><strong>原报出处：</strong>{{ detail.verified_case.filing_source }}</p>
+      <p><strong>核实原因：</strong>{{ detail.verified_case.summary }}</p>
+      {% if detail.verified_case.history_note %}
+        <p><strong>历年同季轨迹：</strong>{{ detail.verified_case.history_note }}</p>
+      {% endif %}
+    </div>
+  {% elif detail.all_company_verified %}
+    <div class="provenance-body">
+      <p>
+        当前季度 {{ selected_quarter }} 未落入 2025 前 5 候选；该公司已核对原报的高分季度：
+        {% for vc in detail.all_company_verified %}
+          <a href="/company/{{ detail.stock_code }}?quarter={{ vc.report_quarter }}&model={{ selected_model }}" class="tag tag-self">
+            {{ vc.report_quarter }}（{{ vc.cause_category }}）
+          </a>
+        {% endfor %}
+      </p>
+    </div>
+  {% else %}
+    <p class="panel-sub">当前记录已按 13 列定稿数据完成核对（含 2018–2025 全年报并表校验），未落入 2025 Top 5 复核清单。</p>
+  {% endif %}
+
+  {% if detail.source_links %}
+    <div class="source-links">
+      <span class="muted">数据来源页：</span>
+      {% for link in detail.source_links %}
+        <a href="{{ link.url }}" target="_blank" rel="noopener noreferrer" class="btn-outline">{{ link.label }} ↗</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>历史三指标走势（2019Q1–2025Q4）</h2>
+      <p class="panel-sub">实线为本公司走势，虚线与灰带为同季 19 家发电同行中位数及四分位区间（IQR）。</p>
+    </div>
+  </div>
+  <div class="chart-frame">
+    <img src="/charts/history/{{ detail.stock_code }}.png?quarter={{ selected_quarter }}" alt="历史三指标折线图" />
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>{{ selected_quarter }} 同季同业分布（箱线图）</h2>
+      <p class="panel-sub">红色菱形标注该公司在当季 20 家同行中的相对偏离位置。</p>
+    </div>
+  </div>
+  <div class="chart-frame">
+    <img src="/charts/boxplot/{{ selected_quarter }}.png?code={{ detail.stock_code }}" alt="同季同业箱线图" />
+  </div>
+</section>
+
+<details class="panel history-fold">
+  <summary>
+    <span>2019Q1–2025Q4 历年季度明细（{{ detail.history_rows|length }} 季）</span>
+    <span class="fold-hint">点击展开 / 收起明细表</span>
+  </summary>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>季度</th>
+          <th class="num">营收(亿)</th>
+          <th class="num">净利润(亿)</th>
+          <th class="num">经营现金流(亿)</th>
+          <th class="num">负债率</th>
+          <th class="num">营收同比</th>
+          <th class="num">盈利现金差率</th>
+          <th class="num">负债率变化</th>
+          <th class="num">AE 季内排名</th>
+          <th class="num">PCA 季内排名</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in detail.history_rows %}
+          <tr class="{% if r.report_quarter == selected_quarter %}row-selected{% endif %}">
+            <td class="mono">
+              <a href="/company/{{ detail.stock_code }}?quarter={{ r.report_quarter }}&model={{ selected_model }}" class="company-link">
+                {{ r.report_quarter }}
+              </a>
+            </td>
+            <td class="num mono">{{ "%.2f"|format(r.revenue_yi) }}</td>
+            <td class="num mono">{{ "%.2f"|format(r.net_profit_yi) }}</td>
+            <td class="num mono">{{ "%.2f"|format(r.ocf_yi) }}</td>
+            <td class="num mono">{{ "%.2f%%"|format(r.debt_ratio_pct) }}</td>
+            <td class="num mono">{{ "%+.1f%%"|format(r.rev_yoy_pct) }}</td>
+            <td class="num mono">{{ "%+.1f%%"|format(r.accrual_ratio_pct) }}</td>
+            <td class="num mono">{{ "%+.2fpp"|format(r.debt_ratio_yoy_pp) }}</td>
+            <td class="num mono">#{{ r.ae500_qrank }} ({{ "%.3f"|format(r.ae500_score) }})</td>
+            <td class="num mono">#{{ r.pca_qrank }} ({{ "%.3f"|format(r.pca_score) }})</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>
+{% endblock %}
