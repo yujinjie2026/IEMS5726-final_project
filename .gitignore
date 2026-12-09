@@ -25,3 +25,4 @@ local_artifacts/models/*.onnx
 local_artifacts/video/
 local_artifacts/submission/*.zip
 local_artifacts/submission/*.rar
+
