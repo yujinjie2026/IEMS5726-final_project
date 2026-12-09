@@ -1,4 +1,4 @@
-# Application — PowerFin-AE (FastAPI + Jinja2)
+# Application-(FastAPI + Jinja2)
 
 ## 1. System Architecture
 
