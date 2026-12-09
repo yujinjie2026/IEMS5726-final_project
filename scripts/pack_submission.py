@@ -1,4 +1,4 @@
-"""Validate and package the IERG4320/IEMS5726A course project submission ZIP."""
+"""Validate and package the IEMS5726A course project submission ZIP."""
 
 from __future__ import annotations
 
