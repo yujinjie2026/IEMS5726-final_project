@@ -1,6 +1,4 @@
-#Unsupervised Financial Anomaly Screening for A-Share Power Generation Companies
-
-> **Subtitle**: 基于自编码器与 PCA 基线的 A 股发电企业季度财报异常复核与现金流扰动模拟系统
+> 基于自编码器与 PCA 基线的 A 股发电企业季度财报异常复核与现金流扰动模拟系统
 
 ---
 
