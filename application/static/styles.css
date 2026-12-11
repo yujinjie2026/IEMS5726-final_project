@@ -993,6 +993,14 @@ h3 {
   font-size: 13.5px;
 }
 
+/* Batch sensitivity experiments */
+[hidden] { display: none !important; }
+.experiment-notes { margin-top: 18px; color: var(--ink-2); font-size: 14px; line-height: 1.7; }
+.experiment-chart { display: block; width: 100%; height: auto; margin: 16px 0; }
+.experiment-details { margin-top: 20px; }
+.experiment-details summary { cursor: pointer; font-weight: 600; color: var(--navy); padding: 8px 0; }
+.experiment-details p { overflow-wrap: anywhere; line-height: 1.7; }
+
 /* Footer */
 .footer {
   max-width: 1120px;
