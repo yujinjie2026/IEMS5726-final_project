@@ -31,7 +31,7 @@ from model_service import (
     render_history_png,
     simulate_ocf_perturbation,
 )
-from perturbation_experiments import experiment_chart, run_batch_experiment
+from perturbation_experiments import experiment_charts, run_batch_experiment
 
 BACKEND_DIR = Path(__file__).resolve().parent
 APPLICATION_DIR = BACKEND_DIR.parent
@@ -200,7 +200,7 @@ def create_app() -> FastAPI:
     def batch_page(request: Request, settings: dict, result=None, error_msg=None):
         return templates.TemplateResponse(request=request, name="experiments.html", context={
             **_base_context(request, "experiments"), "settings": settings, "result": result,
-            "error_msg": error_msg, "chart": experiment_chart(result) if result else None,
+            "error_msg": error_msg, "charts": experiment_charts(result) if result else None,
         })
 
     @app.get("/experiments", response_class=HTMLResponse)
