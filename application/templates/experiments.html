@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}批量扰动实验 · 财报异常复核{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head"><div>
+    <h1>现金流批量扰动实验</h1>
+    <p class="panel-sub">在2025年80条公司季度记录中，比较PCA与AE-500对现金流下调的反应。</p>
+  </div><a href="/simulate" class="btn-outline">单条模拟 →</a></div>
+  <form method="post" action="/experiments" class="toolbar" id="batch-form">
+    <div class="toolbar-group">
+      <label class="field"><span>实验方法</span><select name="method" id="batch-method">
+        <option value="random" {% if settings.method == 'random' %}selected{% endif %}>随机10条 · Top10命中</option>
+        <option value="grouped" {% if settings.method == 'grouped' %}selected{% endif %}>原始高低分组 · 对照分析</option>
+      </select></label>
+      <label class="field"><span>重复次数</span><input type="number" name="repeats" min="1" max="100" value="{{ settings.repeats }}" required /></label>
+      <label class="field"><span>随机种子</span><input type="number" name="seed" min="0" max="4294967295" value="{{ settings.seed }}" required /></label>
+      <label class="field"><span>现金流率下调（pp）</span><input type="number" name="shock_pct" min="0" max="80" step="0.1" value="{{ settings.shock_pct }}" required /></label>
+      <label class="field" id="group-control" {% if settings.method != 'grouped' %}hidden{% endif %}><span>固定高低分组的依据</span><select name="group_model">
+        <option value="ae_500" {% if settings.group_model == 'ae_500' %}selected{% endif %}>AE-500原始分数</option>
+        <option value="pca" {% if settings.group_model == 'pca' %}selected{% endif %}>PCA原始分数</option>
+      </select></label>
+      <button class="btn-primary" type="submit">运行批量实验</button>
+    </div>
+  </form>
+  {% if error_msg %}<div class="alert-error" role="alert">{{ error_msg }}</div>{% endif %}
+  <p class="panel-sub">两种方法每次只测试输入的下调幅度；1 pp＝1个百分点。保持种子和分组依据不变，可在相同抽样下比较不同幅度。</p>
+  <details class="experiment-details"><summary>实验说明与指标定义</summary>
+  <div class="experiment-notes">
+    <p><strong>随机实验：</strong>每次从全年80条中不放回随机抽10条，同时下调现金流。两个模型使用同一批10条，重复抽样后取平均；同一记录可在不同次重复入选。</p>
+    <p><strong>分组实验：</strong>按所选模型的原始分数排序，前20条为高分组、后20条为低分组；中间40条仍参与全年排名。每次从两组各抽5条，共10条，按输入的幅度同时下调现金流。两个模型使用相同分组与样本。</p>
+    <p><strong>幅度定义：</strong>下调20 pp＝经营现金流净额减去原单季营收的20%，盈利现金差率增加20个百分点。净利润、营收、原始同行中位数、标准化参数和模型权重均固定。</p>
+    <p><strong>命中口径：</strong>命中率＝注入记录中扰动后位列全年Top10的数量÷注入数量；随机实验分母为10，分组实验每组为5。重复实验汇总按样本次统计。新进与退出均相对于干净Top10；这衡量扰动敏感度，不是真实异常检出率。</p>
+  </div>
+  </details>
+</section>
+
+{% if result %}
+<section class="panel">
+  <div class="panel-head"><div><h2>{{ '随机10条' if result.method == 'random' else '高低分组' }} · 实验结果</h2>
+    <p class="panel-sub">下调 {{ '%g'|format(result.shock_pct) }} pp · 种子 {{ result.seed }} · {{ result.repeats }} 次 · 每次注入10条 · 排名范围80条
+      {% if result.method == 'grouped' %} · 分组依据：{{ result.group_model_label }}{% endif %}</p>
+    <p class="panel-sub">对比模型：PCA、AE-500。AE权重：<code>weights_500.pt</code>。</p>
+  </div></div>
+  <p class="panel-sub">PCA与AE使用独立纵轴。每个圆点对应一条记录的一次入选，重复入选计为多个样本次；箱体表示中间50%的变化，黑线为中位数。MSE变化＝扰动后−原始；上升名次＝原始排名−扰动后排名。</p>
+  {% for model, label in [('pca','PCA'),('ae_500','AE-500')] %}
+  <h3>{{ label }} · 变化分布</h3>
+  <img class="experiment-chart" src="data:image/png;base64,{{ charts[model] }}" alt="{{ label }}的逐条MSE与名次变化分布、MSE均值和中位数、分数下降比例" />
+  {% endfor %}
+  <h3>Top10命中与基线</h3>
+  <div class="table-wrap"><table class="data-table"><thead><tr>
+    <th>下调幅度</th><th>模型</th><th>组别</th><th>样本次</th><th>原始命中率</th><th>扰动命中率</th><th>变化</th><th>平均命中 / 分母</th><th>每次范围</th><th>平均新进 / 退出</th>
+  </tr></thead><tbody>{% for row in result.summaries %}<tr>
+    <td>{{ '%g'|format(row.magnitude) }} pp</td><td>{{ 'PCA' if row.model == 'pca' else 'AE-500' }}</td><td>{{ row.group_label }}</td><td>{{ row.observations }}</td>
+    <td>{{ '%.1f%%'|format(row.clean_hit_rate*100) }}</td><td><strong>{{ '%.1f%%'|format(row.hit_rate*100) }}</strong></td><td>{{ '%+.1f pp'|format(row.hit_rate_change_pp) }}</td>
+    <td>{{ '%.2f'|format(row.mean_hits) }} / {{ row.sample_size }}</td><td>{{ row.min_hits }}–{{ row.max_hits }}</td><td>{{ '%.2f / %.2f'|format(row.mean_new_entries,row.mean_exits) }}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  <p class="panel-sub">原本高分组可能已经命中Top10，所以应同时比较原始基线、新进和退出。随机选10条的无区分能力参照：平均命中1.25条，即12.5%；分组抽样不适用此参照。</p>
+  <h3>分数与名次变化</h3>
+  <div class="table-wrap"><table class="data-table"><thead><tr>
+    <th>下调</th><th>模型 / 组别</th><th>平均MSE前 → 后</th><th>MSE变化均值</th><th>MSE变化中位数</th><th>分数下降比例</th><th>平均排名前 → 后</th><th>平均上升</th><th>新进率</th><th>退出率</th>
+  </tr></thead><tbody>{% for row in result.summaries %}<tr>
+    <td>{{ '%g'|format(row.magnitude) }} pp</td><td>{{ 'PCA' if row.model == 'pca' else 'AE-500' }} / {{ row.group_label }}</td>
+    <td>{{ '%.4f → %.4f'|format(row.mean_before_score,row.mean_after_score) }}</td><td>{{ '%+.4f'|format(row.mean_score_delta) }}</td>
+    <td><strong>{{ '%+.4f'|format(row.median_score_delta) }}</strong></td><td><strong>{{ '%.1f%%'|format(row.score_decrease_rate*100) }}</strong></td>
+    <td>{{ '%.2f → %.2f'|format(row.mean_before_rank,row.mean_after_rank) }}</td><td>{{ '%+.2f'|format(row.mean_rank_rise) }}</td>
+    <td>{{ '%.1f%%'|format(row.new_entry_rate*100) if row.new_entry_rate is not none else '—' }}</td><td>{{ '%.1f%%'|format(row.exit_rate*100) if row.exit_rate is not none else '—' }}</td>
+  </tr>{% endfor %}</tbody></table></div>
+  <p class="panel-sub">中位数根据全部入选样本次的MSE变化计算，不是每次均值的中位数。新进率＝新进入Top10数÷原本不在Top10的注入样本次；退出率＝退出Top10数÷原本在Top10的注入样本次，分母为0显示“—”。分数下降表示更易重构，不等于经营改善。两组同时扰动时，名次变化也受到其他入选记录的影响。</p>
+  <details class="experiment-details"><summary>查看第1次实验的逐条分数与名次变化</summary>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>公司 / 季度</th><th>组别</th><th>模型</th><th>下调</th><th>MSE前 → 后</th><th>MSE变化</th><th>排名前 → 后</th><th>上升名次</th></tr></thead><tbody>
+    {% for row in result.first_trial_details %}<tr><td>{{ row.code }} {{ row.company }} / {{ row.quarter }}</td><td>{{ {'all':'随机组','high':'原始高分组','low':'原始低分组'}[row.group] }}</td><td>{{ 'PCA' if row.model == 'pca' else 'AE-500' }}</td><td>{{ '%g'|format(row.magnitude) }} pp</td><td>{{ '%.4f → %.4f'|format(row.before_score,row.after_score) }}</td><td>{{ '%+.4f'|format(row.score_delta) }}</td><td>{{ row.before_rank }} → {{ row.after_rank }}</td><td>{{ '%+d'|format(row.rank_rise) }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </details>
+  <details class="experiment-details"><summary>查看全部{{ result.repeats }}次抽样名单</summary>
+    {% for trial in result.trials %}<p><strong>第{{ trial.trial }}次：</strong>{% for group, labels in trial.groups.items() %} {{ {'all':'随机组','high':'高分组','low':'低分组'}[group] }}：{{ labels|join('，') }}{% endfor %}</p>{% endfor %}
+  </details>
+</section>
+{% endif %}
+<script>
+(() => {
+  const method = document.getElementById('batch-method');
+  function update() {
+    document.getElementById('group-control').hidden = method.value !== 'grouped';
+  }
+  method.addEventListener('change', update);
+  update();
+  document.getElementById('batch-form').addEventListener('submit', function() {
+    const button = this.querySelector('button[type="submit"]');
+    button.disabled = true; button.textContent = '正在运行…';
+  });
+})();
+</script>
+{% endblock %}
