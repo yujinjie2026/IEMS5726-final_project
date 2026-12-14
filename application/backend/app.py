@@ -10,6 +10,7 @@ import time
 import webbrowser
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/mpl_iems5726")
 
@@ -17,7 +18,7 @@ from fastapi import FastAPI, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from db import get_overview_stats, init_db, list_verified_cases, resolve_db_path
 from model_service import (
@@ -30,6 +31,7 @@ from model_service import (
     render_history_png,
     simulate_ocf_perturbation,
 )
+from perturbation_experiments import experiment_charts, run_batch_experiment
 
 BACKEND_DIR = Path(__file__).resolve().parent
 APPLICATION_DIR = BACKEND_DIR.parent
@@ -42,6 +44,14 @@ class SimulatePayload(BaseModel):
     quarter: str
     ocf_shock_rev_pct: float = -20.0
     rev_shock_pct: float = 0.0
+
+
+class BatchExperimentPayload(BaseModel):
+    method: Literal["random", "grouped"] = "random"
+    repeats: int = Field(default=20, ge=1, le=100)
+    seed: int = Field(default=42, ge=0, le=4294967295)
+    shock_pct: float = Field(default=20, ge=0, le=80, allow_inf_nan=False)
+    group_model: Literal["pca", "ae_500"] = "ae_500"
 
 
 @asynccontextmanager
@@ -186,6 +196,36 @@ def create_app() -> FastAPI:
             "companies_all": rt.companies,
         }
         return templates.TemplateResponse(request=request, name="simulate.html", context=ctx)
+
+    def batch_page(request: Request, settings: dict, result=None, error_msg=None):
+        return templates.TemplateResponse(request=request, name="experiments.html", context={
+            **_base_context(request, "experiments"), "settings": settings, "result": result,
+            "error_msg": error_msg, "charts": experiment_charts(result) if result else None,
+        })
+
+    @app.get("/experiments", response_class=HTMLResponse)
+    def experiments_page(request: Request, method: Literal["random", "grouped"] = "random"):
+        return batch_page(request, BatchExperimentPayload(method=method).model_dump())
+
+    @app.post("/experiments", response_class=HTMLResponse)
+    def experiments_submit(
+        request: Request, method: Literal["random", "grouped"] = Form("random"),
+        repeats: int = Form(20, ge=1, le=100), seed: int = Form(42, ge=0, le=4294967295),
+        shock_pct: float = Form(20, ge=0, le=80), group_model: Literal["pca", "ae_500"] = Form("ae_500"),
+    ):
+        settings = dict(method=method, repeats=repeats, seed=seed, shock_pct=shock_pct, group_model=group_model)
+        try:
+            result = run_batch_experiment(**settings)
+        except ValueError as exc:
+            return batch_page(request, settings, error_msg=str(exc))
+        return batch_page(request, settings, result=result)
+
+    @app.post("/api/experiments")
+    def api_experiments(payload: BatchExperimentPayload):
+        try:
+            return JSONResponse(run_batch_experiment(**payload.model_dump()))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/charts/history/{stock_code}.png")
     def chart_history(stock_code: str, quarter: str = Query(default="")):
