@@ -1,5 +1,3 @@
-"""Exercise sampling, fixed cohorts, metrics and genuine published-checkpoint scoring."""
-
 import copy
 import base64
 import os
@@ -25,7 +23,7 @@ class BatchExperimentTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         torch.set_num_threads(1)
-        cls.rt = models.PowerFinRuntime()
+        cls.rt = models.FinancialRiskRuntime()
 
     def test_random_ten_is_reproducible_paired_and_without_replacement(self):
         result = run_batch_experiment(repeats=3, runtime=self.rt)

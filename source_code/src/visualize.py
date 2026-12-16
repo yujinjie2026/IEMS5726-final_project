@@ -1,4 +1,4 @@
-"""Generate report-ready Matplotlib + Seaborn figures and reusable web chart builders."""
+"""Matplotlib and Seaborn figure builders."""
 
 from __future__ import annotations
 
@@ -37,7 +37,6 @@ INDICATOR_META = [
 
 
 def plot_panel_overview_trends(df: pd.DataFrame, out_dir: Path) -> Path:
-    """Plot 2018Q1-2025Q4 aggregate industry revenue, OCF, and negative-OCF count."""
     quarterly = (
         df.groupby(["year", "quarter_num", "报告季度"], as_index=False)
         .agg(
@@ -119,7 +118,6 @@ def plot_panel_overview_trends(df: pd.DataFrame, out_dir: Path) -> Path:
 
 
 def plot_company_scale_and_leverage(df: pd.DataFrame, out_dir: Path) -> Path:
-    """Plot 2025Q4 total assets vs. debt-to-asset ratio across all 20 companies."""
     pending_codes = (
         set(
             df.loc[
@@ -196,7 +194,6 @@ def build_company_history_figure(
     stock_code: str,
     highlight_quarter: str | None = None,
 ) -> Figure:
-    """Build 3-indicator historical line chart vs peer median and IQR band for one company."""
     code = str(stock_code).strip().zfill(6)
     comp = (
         panel_df[panel_df["证券代码"].astype(str).str.zfill(6) == code]
@@ -249,7 +246,6 @@ def build_peer_boxplot_figure(
     quarter: str,
     highlight_code: str | None = None,
 ) -> Figure:
-    """Build 3 side-by-side Seaborn peer boxplots + stripplots for a single quarter."""
     qtr = str(quarter).strip().upper()
     qdf = panel_df[panel_df["报告季度"] == qtr].copy().reset_index(drop=True)
     if qdf.empty:
@@ -299,7 +295,6 @@ def build_anomaly_heatmap_figure(
     quarters: list[str] | None = None,
     title: str | None = None,
 ) -> Figure:
-    """Build Seaborn 20-company x quarter reconstruction MSE heatmap."""
     sub = panel_df.copy()
     sub["公司标签"] = sub["证券代码"].astype(str).str.zfill(6) + " " + sub["公司简称"].astype(str)
     if quarters:
@@ -339,7 +334,6 @@ def build_anomaly_heatmap_figure(
 
 
 def plot_top3_company_history_grid(panel_df: pd.DataFrame, summary: dict, out_dir: Path) -> Path:
-    """Generate fig03: 3x3 indicator trajectories for Top-3 unique 2025 anomaly companies."""
     candidates = summary["top5_union"]["candidates"]
     seen_codes: list[tuple[str, str, str]] = []
     for cand in sorted(candidates, key=lambda c: min(c["ae_rank"], c["pca_rank"])):
@@ -400,7 +394,6 @@ def plot_top3_company_history_grid(panel_df: pd.DataFrame, summary: dict, out_di
 
 
 def plot_2025_peer_boxplots(panel_df: pd.DataFrame, summary: dict, out_dir: Path) -> Path:
-    """Generate fig04: 2025Q1-2025Q4 same-quarter peer boxplots with top outlier annotations."""
     test_df = panel_df[panel_df["year"] == 2025].copy()
     test_df["scaled_rev_yoy"] = test_df["rev_yoy"] * 100.0
     test_df["scaled_accrual"] = test_df["accrual_ratio"] * 100.0
@@ -472,7 +465,6 @@ def plot_2025_peer_boxplots(panel_df: pd.DataFrame, summary: dict, out_dir: Path
 
 
 def plot_2025_company_quarter_heatmap(rankings_500: pd.DataFrame, out_dir: Path) -> Path:
-    """Generate fig05: Side-by-side 20x4 heatmaps comparing PCA vs AE-500 2025 MSE."""
     df = rankings_500.copy()
     df["label"] = df["证券代码"].astype(str).str.zfill(6) + " " + df["公司简称"].astype(str)
     q_order = ["2025Q1", "2025Q2", "2025Q3", "2025Q4"]
@@ -531,7 +523,6 @@ def plot_2025_company_quarter_heatmap(rankings_500: pd.DataFrame, out_dir: Path)
 
 
 def plot_training_curves(summary: dict, out_dir: Path) -> Path:
-    """Generate fig06: 500-epoch train vs validation MSE trajectory with PCA baseline."""
     hist = np.array(summary["runs"]["500"]["history"], dtype=float)
     epochs = hist[:, 0]
     tr_mse = hist[:, 1]
@@ -574,10 +565,8 @@ def plot_perturbation_and_ranking_comparison(
     summary: dict,
     out_dir: Path,
 ) -> Path:
-    """Generate fig07: Perturbation sensitivity comparison + PCA vs AE-500 2025 scatter."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.8, 5.6))
 
-    # Left: Perturbation sensitivity (PCA vs AE-100 vs AE-500)
     r100 = summary["runs"]["100"]["perturbation"]
     r500 = summary["runs"]["500"]["perturbation"]
     models = ["PCA Baseline", "AE (100 Epochs)", "AE (500 Epochs)"]
@@ -610,7 +599,6 @@ def plot_perturbation_and_ranking_comparison(
     ax1.grid(axis="y", linestyle=":", alpha=0.5)
     ax1.legend(loc="upper right", fontsize=8.8, frameon=True)
 
-    # Right: PCA vs AE-500 2025 score scatter
     top_keys = {(c["stock_code"], c["report_quarter"]) for c in summary["top5_union"]["candidates"]}
     is_top = [
         (str(r["证券代码"]).zfill(6), str(r["报告季度"])) in top_keys for _, r in rankings_500.iterrows()
@@ -661,7 +649,6 @@ def plot_perturbation_and_ranking_comparison(
 
 
 def plot_hyperparam_tuning(summary: dict, out_dir: Path) -> Path:
-    """Generate fig08: 2024 validation 12-config grid search bars & heatmap."""
     t_rows = summary["tuning_2024"]["results"]
     pca_val = float(summary["pca"]["split_mse"]["val"])
     tdf = pd.DataFrame(t_rows).sort_values("val_rank", ascending=False).reset_index(drop=True)
@@ -739,7 +726,7 @@ def plot_hyperparam_tuning(summary: dict, out_dir: Path) -> Path:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate PowerFin-AE figures.")
+    parser = argparse.ArgumentParser(description="Generate project figures.")
     parser.add_argument("--csv", type=Path, default=None, help="Optional dataset CSV path.")
     parser.add_argument("--out-dir", type=Path, default=FIGURES_DIR, help="Output directory for PNG figures.")
     args = parser.parse_args()

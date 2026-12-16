@@ -1,4 +1,4 @@
-"""SQLite storage layer and panel / verified-case query helpers for PowerFin-AE."""
+"""SQLite storage helpers."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ VERIFIED_CASES_FILENAME = "verified_cases_2025.json"
 
 
 def resolve_csv_path() -> Path:
-    """Locate the dataset CSV from env var, source_code/data/, or project root."""
     env_path = os.environ.get("DATA_CSV_PATH")
     candidates = [
         Path(env_path).expanduser() if env_path else None,
@@ -32,13 +31,11 @@ def resolve_csv_path() -> Path:
 
 
 def resolve_verified_cases_path() -> Path | None:
-    """Locate verified 2025 filing cases JSON in source_code/data/."""
     candidate = PROJECT_ROOT / "source_code" / "data" / VERIFIED_CASES_FILENAME
     return candidate if candidate.is_file() else None
 
 
 def resolve_db_path() -> Path:
-    """Resolve SQLite database path."""
     env_db = os.environ.get("APP_DB_PATH")
     if env_db:
         return Path(env_db).expanduser()
@@ -46,7 +43,6 @@ def resolve_db_path() -> Path:
 
 
 def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
-    """Open a SQLite connection with Row factory enabled."""
     target = Path(db_path) if db_path else resolve_db_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(target), check_same_thread=False)
@@ -55,7 +51,6 @@ def get_connection(db_path: Path | None = None) -> sqlite3.Connection:
 
 
 def init_db(db_path: Path | None = None, csv_path: Path | None = None) -> Path:
-    """Create tables if missing and seed both financial_records (640) and verified_cases (9)."""
     target_db = Path(db_path) if db_path else resolve_db_path()
     target_csv = Path(csv_path) if csv_path else resolve_csv_path()
 
@@ -104,7 +99,6 @@ def init_db(db_path: Path | None = None, csv_path: Path | None = None) -> Path:
             """
         )
 
-        # Handle upgrades from legacy schema if missing accrual_ratio or empty
         cols = {row["name"] for row in conn.execute("PRAGMA table_info(financial_records)").fetchall()}
         if "accrual_ratio" not in cols or "net_profit" not in cols:
             conn.execute("DROP TABLE IF EXISTS financial_records")
@@ -193,7 +187,6 @@ def init_db(db_path: Path | None = None, csv_path: Path | None = None) -> Path:
 
 
 def get_overview_stats(db_path: Path | None = None) -> dict[str, Any]:
-    """Return high-level panel KPIs."""
     with get_connection(db_path) as conn:
         kpi = conn.execute(
             """
@@ -213,7 +206,6 @@ def get_overview_stats(db_path: Path | None = None) -> dict[str, Any]:
 
 
 def list_verified_cases(db_path: Path | None = None) -> list[dict[str, Any]]:
-    """Return all verified 2025 Top-5 filing case provenance entries."""
     with get_connection(db_path) as conn:
         rows = conn.execute(
             """
@@ -226,7 +218,6 @@ def list_verified_cases(db_path: Path | None = None) -> list[dict[str, Any]]:
 
 
 def get_verified_cases_map(db_path: Path | None = None) -> dict[tuple[str, str], dict[str, Any]]:
-    """Return verified cases keyed by (stock_code, report_quarter)."""
     return {
         (str(r["stock_code"]).zfill(6), str(r["report_quarter"])): r
         for r in list_verified_cases(db_path)
@@ -234,7 +225,6 @@ def get_verified_cases_map(db_path: Path | None = None) -> dict[tuple[str, str],
 
 
 def list_companies(db_path: Path | None = None) -> list[dict[str, Any]]:
-    """List all 20 companies ordered by stock code."""
     with get_connection(db_path) as conn:
         rows = conn.execute(
             """
@@ -247,7 +237,6 @@ def list_companies(db_path: Path | None = None) -> list[dict[str, Any]]:
 
 
 def get_company_raw_series(stock_code: str, db_path: Path | None = None) -> list[dict[str, Any]]:
-    """Return all 32 quarterly financial records for one company from SQLite."""
     code = stock_code.strip().zfill(6)
     with get_connection(db_path) as conn:
         rows = conn.execute(

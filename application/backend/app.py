@@ -1,4 +1,4 @@
-"""FastAPI + Jinja2 web application for PowerFin-AE financial anomaly screening."""
+"""FastAPI + Jinja2 web application."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ async def lifespan(_app: FastAPI):
 
 def create_app() -> FastAPI:
     app = FastAPI(
-        title="PowerFin-AE",
+        title="Unsupervised Financial Risk Indicator Detection for A-Share Power Generation Companies",
         description="A股发电企业季度财报异常复核与受控扰动演示系统 (FastAPI + Jinja2)",
         lifespan=lifespan,
     )
@@ -291,7 +291,6 @@ app = create_app()
 
 
 def _pick_available_port(host: str, preferred_port: int, max_tries: int = 20) -> int:
-    """Return preferred_port if free, otherwise scan upward for an open TCP port."""
     for candidate in range(preferred_port, preferred_port + max_tries):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -304,7 +303,6 @@ def _pick_available_port(host: str, preferred_port: int, max_tries: int = 20) ->
 
 
 def _open_browser_when_ready(host: str, port: int, url: str, timeout_sec: float = 15.0) -> None:
-    """Wait until the local server accepts TCP connections, then open the default browser."""
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
         try:
@@ -320,7 +318,7 @@ def main() -> int:
 
     env_port = os.environ.get("PORT")
     default_port = int(env_port) if env_port else 8080
-    parser = argparse.ArgumentParser(description="Run PowerFin-AE FastAPI + Jinja2 web app.")
+    parser = argparse.ArgumentParser(description="Run local FastAPI + Jinja2 web app.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default 127.0.0.1).")
     parser.add_argument("--port", type=int, default=default_port, help=f"Bind port (default {default_port}).")
     parser.add_argument(
@@ -341,14 +339,14 @@ def main() -> int:
     url = f"http://{display_host}:{port}"
     auto_open = not args.no_browser and not env_port and not os.environ.get("CI")
     if auto_open:
-        print(f"PowerFin-AE running at: {url} (opening browser automatically...)")
+        print(f"Server running at: {url} (opening browser automatically...)")
         threading.Thread(
             target=_open_browser_when_ready,
             args=(display_host, port, url),
             daemon=True,
         ).start()
     else:
-        print(f"PowerFin-AE running at: {url}")
+        print(f"Server running at: {url}")
     uvicorn.run(app, host=args.host, port=port)
     return 0
 

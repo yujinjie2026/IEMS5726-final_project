@@ -1,1 +1,1 @@
-"""Data science pipeline package for PowerFin-AE."""
+"""Data science pipeline package."""

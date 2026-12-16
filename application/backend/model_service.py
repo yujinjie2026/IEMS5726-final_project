@@ -1,4 +1,4 @@
-"""Model runtime (PyTorch AE + PCA baseline), 560-row scoring, perturbation simulator, and chart PNG cache."""
+"""Model runtime, scoring, perturbation simulation, and chart rendering."""
 
 from __future__ import annotations
 
@@ -82,9 +82,7 @@ def _parse_source_links(raw_url: str) -> list[dict[str, str]]:
     return links
 
 
-class PowerFinRuntime:
-    """In-memory scoring engine backed by verified CSV/SQLite + PyTorch checkpoints."""
-
+class FinancialRiskRuntime:
     def __init__(self) -> None:
         self.csv_path = resolve_csv_path()
         self.raw_df, self.eval_df, self.splits = load_panel_and_splits(self.csv_path)
@@ -149,7 +147,6 @@ class PowerFinRuntime:
         df = self.eval_df.copy().reset_index(drop=True)
         scaled_x = self.scaler.transform(df[PEER_DEV_FEATURES].to_numpy(dtype=float))
 
-        # Precompute PCA, AE-500, and AE-100 scores across all 560 quarters (2019-2025)
         for mkey in ("pca", "ae_500", "ae_100"):
             sq = self._score_matrix(mkey, scaled_x)
             mse = sq.mean(axis=1)
@@ -158,12 +155,10 @@ class PowerFinRuntime:
             df[f"{mkey}_qrank"] = 0
             for idxs in df.groupby(QUARTER_COL).groups.values():
                 df.loc[idxs, f"{mkey}_qrank"] = descending_ranks(mse[idxs])
-            # 2025 annual rank (1..80)
             df[f"{mkey}_rank_2025"] = np.nan
             mask_2025 = df["year"] == 2025
             df.loc[mask_2025, f"{mkey}_rank_2025"] = descending_ranks(mse[mask_2025.to_numpy()])
 
-        # Standard column aliases expected by visualize.build_anomaly_heatmap_figure
         df["AE_分数"] = df["ae_500_score"]
         df["PCA_分数"] = df["pca_score"]
         return df
@@ -180,15 +175,15 @@ class PowerFinRuntime:
 
 
 _RUNTIME_LOCK = threading.Lock()
-_RUNTIME_INSTANCE: PowerFinRuntime | None = None
+_RUNTIME_INSTANCE: FinancialRiskRuntime | None = None
 
 
-def get_runtime() -> PowerFinRuntime:
+def get_runtime() -> FinancialRiskRuntime:
     global _RUNTIME_INSTANCE
     if _RUNTIME_INSTANCE is None:
         with _RUNTIME_LOCK:
             if _RUNTIME_INSTANCE is None:
-                _RUNTIME_INSTANCE = PowerFinRuntime()
+                _RUNTIME_INSTANCE = FinancialRiskRuntime()
     return _RUNTIME_INSTANCE
 
 
@@ -197,7 +192,6 @@ def get_rankings_view(
     model: str = "ae_500",
     db_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Return ranked records for either a single quarter (20 rows) or 2025_ALL (80 rows)."""
     rt = get_runtime()
     mkey = model if model in MODEL_LABELS else "ae_500"
     verified_map = get_verified_cases_map(db_path)
@@ -258,7 +252,6 @@ def get_company_detail(
     model: str = "ae_500",
     db_path: Path | None = None,
 ) -> dict[str, Any] | None:
-    """Return full 2019-2025 trajectory, selected quarter peer comparison, and filing provenance."""
     rt = get_runtime()
     code = stock_code.strip().zfill(6)
     comp = rt.panel_df[rt.panel_df[CODE_COL] == code].sort_values(["year", "quarter_num"]).reset_index(drop=True)
@@ -342,7 +335,6 @@ def simulate_ocf_perturbation(
     ocf_shock_rev_pct: float = -20.0,
     rev_shock_pct: float = 0.0,
 ) -> dict[str, Any]:
-    """Run controlled perturbation on 1 row of 2025 test set across BOTH PCA and PyTorch AE-500."""
     rt = get_runtime()
     code = stock_code.strip().zfill(6)
     qtr = quarter.strip().upper()
@@ -437,7 +429,6 @@ def _fig_to_png(fig: Any) -> bytes:
 
 @lru_cache(maxsize=160)
 def render_history_png(stock_code: str, highlight_quarter: str = "") -> bytes:
-    """Render and cache the 3-indicator historical line chart PNG for one company."""
     rt = get_runtime()
     with _PLOT_LOCK:
         fig = build_company_history_figure(
@@ -450,7 +441,6 @@ def render_history_png(stock_code: str, highlight_quarter: str = "") -> bytes:
 
 @lru_cache(maxsize=160)
 def render_boxplot_png(quarter: str, highlight_code: str = "") -> bytes:
-    """Render and cache the same-quarter 20-peer Seaborn boxplot PNG."""
     rt = get_runtime()
     with _PLOT_LOCK:
         fig = build_peer_boxplot_figure(
@@ -463,7 +453,6 @@ def render_boxplot_png(quarter: str, highlight_code: str = "") -> bytes:
 
 @lru_cache(maxsize=32)
 def render_heatmap_png(model: str = "ae_500", year: int = 2025) -> bytes:
-    """Render and cache the Seaborn 20-company x quarter anomaly heatmap PNG."""
     rt = get_runtime()
     mcol = "PCA_分数" if model == "pca" else "AE_分数"
     if year == 0:

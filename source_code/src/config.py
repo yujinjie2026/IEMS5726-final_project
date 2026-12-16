@@ -1,4 +1,4 @@
-"""Central configuration and path resolution for the data science pipeline."""
+"""Pipeline configuration and path helpers."""
 
 from __future__ import annotations
 
@@ -49,7 +49,6 @@ TEST_YEAR = 2025
 
 
 def resolve_dataset_path() -> Path:
-    """Resolve dataset CSV path from env var, source_code/data/, or project root."""
     env_path = os.environ.get("DATA_CSV_PATH")
     candidates = [
         Path(env_path).expanduser() if env_path else None,

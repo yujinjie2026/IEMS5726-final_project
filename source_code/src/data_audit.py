@@ -1,4 +1,4 @@
-"""Audit dataset completeness, numerical distributions, and reconciliation notes."""
+"""Dataset completeness and numerical range audit."""
 
 from __future__ import annotations
 
@@ -13,7 +13,6 @@ from config import CORE_NUMERIC_COLS, REPORTS_DIR, resolve_dataset_path
 
 
 def load_financial_panel(csv_path: Path | None = None) -> pd.DataFrame:
-    """Load the A-share power generation quarterly financial panel CSV."""
     target = Path(csv_path) if csv_path else resolve_dataset_path()
     df = pd.read_csv(target, encoding="utf-8-sig", dtype={"证券代码": str})
     df["证券代码"] = df["证券代码"].astype(str).str.strip().str.zfill(6)
@@ -27,7 +26,6 @@ def load_financial_panel(csv_path: Path | None = None) -> pd.DataFrame:
 
 
 def run_audit(df: pd.DataFrame) -> dict[str, Any]:
-    """Compute structural, numerical, and audit-note diagnostics for the panel."""
     per_company_counts = df.groupby("证券代码").size()
     quarters = sorted(df["报告季度"].unique().tolist())
 
@@ -114,7 +112,7 @@ def main() -> int:
     summary = run_audit(df)
     summary["dataset_path"] = str(csv_path)
 
-    print("=== PowerFin-AE Data Audit ===")
+    print("=== Financial Panel Data Audit ===")
     print(f"Dataset       : {csv_path.name}")
     print(f"Rows          : {summary['total_rows']}")
     print(f"Companies     : {summary['company_count']}")

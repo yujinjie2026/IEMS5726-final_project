@@ -1,4 +1,4 @@
-"""Paired, reproducible cash-flow sensitivity experiments using the published weights."""
+"""Paired cash-flow sensitivity experiments."""
 
 from __future__ import annotations
 
@@ -20,7 +20,6 @@ def run_batch_experiment(
     method: str = "random", repeats: int = 20, seed: int = 42,
     shock_pct: float = 20.0, group_model: str = "ae_500", *, runtime: Any = None,
 ) -> dict[str, Any]:
-    """All ranks are over the same 80 records; positive rank rise means moving forward."""
     if method not in ("random", "grouped"):
         raise ValueError("实验方法必须为random或grouped")
     if not isinstance(repeats, int) or isinstance(repeats, bool) or not 1 <= repeats <= 100:
@@ -70,9 +69,6 @@ def run_batch_experiment(
         }})
         for magnitude in magnitudes:
             modified = clean_gaps.copy()
-            # OCF' = OCF - (magnitude/100)*revenue; profit and revenue stay fixed.
-            # Therefore (net_profit-OCF')/revenue rises by exactly magnitude/100.
-            # Clean leave-one-out peer medians, scaler and model weights stay fixed.
             modified[selected, 1] += magnitude / 100.0
             after_scores = scores(modified)
             after_ranks = {key: descending_ranks(value) for key, value in after_scores.items()}
@@ -148,7 +144,6 @@ def run_batch_experiment(
 
 
 def experiment_charts(result: dict[str, Any]) -> dict[str, str]:
-    """One figure per model; points are individual record-occurrences, not trial means."""
     charts = {}
     with _PLOT_LOCK:
         for model in MODELS:

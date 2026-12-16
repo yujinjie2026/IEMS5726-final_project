@@ -1,4 +1,4 @@
-"""Strict panel integrity checks, 3-indicator computation, leave-one-out peer medians, and temporal splits."""
+"""Panel validation, indicator computation, and temporal splits."""
 
 from __future__ import annotations
 
@@ -53,7 +53,6 @@ def _require(condition: bool, message: str) -> None:
 
 
 def assign_split(year: int) -> str:
-    """Assign temporal split matching the study protocol."""
     if year == 2018:
         return "baseline"
     if 2019 <= year <= 2023:
@@ -66,7 +65,6 @@ def assign_split(year: int) -> str:
 
 
 def load_validated_raw_panel(csv_path: Path | None = None) -> pd.DataFrame:
-    """Load the 640-row quarterly panel CSV and enforce strict panel integrity invariants."""
     target = Path(csv_path) if csv_path else resolve_dataset_path()
     raw = pd.read_csv(target, encoding="utf-8-sig", dtype={CODE_COL: str})
 
@@ -116,11 +114,9 @@ def load_validated_raw_panel(csv_path: Path | None = None) -> pd.DataFrame:
 
 
 def compute_features(csv_path: Path | None = None) -> pd.DataFrame:
-    """Compute the 3 financial indicators, leave-one-out peer medians, and peer deviations."""
     raw = load_validated_raw_panel(csv_path)
     raw["debt_ratio"] = raw[DEBT_COL] / raw[ASSETS_COL]
 
-    # Exact 1-to-1 prior-year same-quarter match (+4 quarters via PeriodIndex)
     prev = raw[[CODE_COL, QUARTER_COL, REV_COL, ASSETS_COL, DEBT_COL]].copy()
     prev[QUARTER_COL] = (pd.PeriodIndex(prev[QUARTER_COL], freq="Q-DEC") + 4).astype(str)
     prev = prev.rename(
@@ -145,7 +141,6 @@ def compute_features(csv_path: Path | None = None) -> pd.DataFrame:
     )
     frame["debt_ratio_yoy_pp"] = frame["debt_ratio_yoy"] * 100.0
 
-    # Leave-one-out peer median across the other 19 companies in the exact same quarter
     for col in [*PEER_MED_FEATURES, *PEER_DEV_FEATURES]:
         frame[col] = np.nan
 
@@ -159,7 +154,6 @@ def compute_features(csv_path: Path | None = None) -> pd.DataFrame:
 
 
 def validate_model_window(df: pd.DataFrame) -> pd.DataFrame:
-    """Assert 2019-2025 (560 rows) has zero NaNs and zero Infs across all 6 features."""
     eval_df = df[df["year"] >= 2019].copy().reset_index(drop=True)
     if len(eval_df) != 560:
         raise AssertionError(f"Expected 560 rows for 2019-2025, got {len(eval_df)}")
@@ -176,7 +170,6 @@ def validate_model_window(df: pd.DataFrame) -> pd.DataFrame:
 def load_panel_and_splits(
     csv_path: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]:
-    """Return (raw_640_df, eval_560_df, {'train': 400, 'val': 80, 'test': 80})."""
     full_df = compute_features(csv_path)
     eval_df = validate_model_window(full_df)
     splits = {
@@ -197,7 +190,7 @@ def main() -> int:
     args = parser.parse_args()
 
     full_df, eval_df, splits = load_panel_and_splits(args.csv)
-    print("=== PowerFin-AE Feature Pipeline Validation ===")
+    print("=== Feature Pipeline Validation ===")
     print("Split row counts:", full_df["split"].value_counts().to_dict())
     print("Eval window     :", len(eval_df), {k: len(v) for k, v in splits.items()})
     print("\n2019-2025 (560 rows) Feature Summary (0 NaN, 0 Inf verified):")

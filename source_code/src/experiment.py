@@ -1,4 +1,4 @@
-"""PCA baseline & PyTorch Autoencoder (100/500 epochs + 5-seed stability + 20-seed perturbation) engine."""
+"""PCA baseline and PyTorch autoencoder experiment runner."""
 
 from __future__ import annotations
 
@@ -49,8 +49,6 @@ BATCH_SIZE = 32
 
 
 class FinancialAutoencoder(nn.Module):
-    """Configurable 3 -> H -> 2 -> H -> 3 PyTorch Autoencoder."""
-
     def __init__(self, hidden_dim: int = 8) -> None:
         super().__init__()
         self.hidden_dim = int(hidden_dim)
@@ -73,7 +71,6 @@ class FinancialAutoencoder(nn.Module):
 
 
 def set_deterministic_seed(seed: int) -> None:
-    """Configure deterministic CPU execution for Python, NumPy, and PyTorch."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -82,7 +79,6 @@ def set_deterministic_seed(seed: int) -> None:
 
 
 def descending_ranks(scores: np.ndarray) -> np.ndarray:
-    """Compute stable 1-based descending ranks (ties broken by row order)."""
     arr = np.asarray(scores, dtype=float)
     order = np.argsort(-arr, kind="stable")
     ranks = np.empty(len(order), dtype=int)
@@ -95,7 +91,6 @@ def compute_squared_errors(
     model: FinancialAutoencoder,
     scaled_x: np.ndarray,
 ) -> dict[str, np.ndarray]:
-    """Compute per-feature squared reconstruction errors in standardized space."""
     x_arr = np.asarray(scaled_x, dtype=float)
     pca_recon = pca.inverse_transform(pca.transform(x_arr))
     pca_sq = (x_arr - pca_recon) ** 2
@@ -121,7 +116,6 @@ def train_autoencoder(
     weight_decay: float = 0.0,
     verbose: bool = True,
 ) -> tuple[FinancialAutoencoder, list[tuple[int, float, float]], int, dict[str, torch.Tensor]]:
-    """Train FinancialAutoencoder with Adam + MSELoss, selecting best validation epoch."""
     set_deterministic_seed(seed)
     model = FinancialAutoencoder(hidden_dim=hidden_dim).cpu()
     train_tensor = torch.tensor(np.asarray(train_x, dtype=np.float32))
@@ -181,7 +175,6 @@ def score_frame(
     model: FinancialAutoencoder,
     include_overall_rank: bool = True,
 ) -> pd.DataFrame:
-    """Attach PCA and AE anomaly scores, per-feature shares, and ranks to a dataframe."""
     scaled_x = scaler.transform(frame[PEER_DEV_FEATURES].to_numpy(dtype=float))
     errors = compute_squared_errors(pca, model, scaled_x)
 
@@ -233,12 +226,10 @@ def run_perturbation_trials(
     pca: PCA,
     model: FinancialAutoencoder,
 ) -> list[dict[str, Any]]:
-    """Run 20 stratified controlled trials lowering OCF by 20% of quarterly revenue."""
     clean_x = scaler.transform(test_df[PEER_DEV_FEATURES].to_numpy(dtype=float))
     clean_errors = compute_squared_errors(pca, model, clean_x)
     clean_ranks = {name: descending_ranks(err.mean(axis=1)) for name, err in clean_errors.items()}
 
-    # Fixed clean leave-one-out peer medians (no peer recalculation under perturbation)
     clean_peers = test_df[PEER_MED_FEATURES].to_numpy(dtype=float)
     base_raw = test_df[BASE_FEATURES].to_numpy(dtype=float)
     quarter_groups = [np.array(idxs, dtype=int) for idxs in test_df.groupby(QUARTER_COL, sort=True).groups.values()]
@@ -296,7 +287,6 @@ def run_2024_validation_tuning(
     train_x: np.ndarray,
     val_x: np.ndarray,
 ) -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
-    """Run zero-leakage 12-config x 3-seed hyperparameter grid search on 2024 validation set."""
     print("\n=== Running 2024 Validation Hyperparameter Grid Search (12 configs x 3 seeds) ===")
     rows: list[dict[str, Any]] = []
     for hidden_dim in HIDDEN_DIMS:
@@ -374,7 +364,6 @@ def save_verified_checkpoint(
     learning_rate: float = LEARNING_RATE,
     weight_decay: float = 0.0,
 ) -> None:
-    """Save weights_only=True compatible checkpoint and assert reload bit-parity."""
     ckpt_path.parent.mkdir(parents=True, exist_ok=True)
     hidden_dim = int(model.hidden_dim)
     checkpoint = {
@@ -430,7 +419,6 @@ def run_stability_check(
     learning_rate: float = LEARNING_RATE,
     weight_decay: float = 0.0,
 ) -> list[dict[str, Any]]:
-    """Run 500-epoch AE across 5 seeds to quantify seed sensitivity."""
     base_ranks = base_rankings_500["AE_全年排名"].to_numpy()
     base_top5_keys = {
         (r[CODE_COL], r[QUARTER_COL])
@@ -777,12 +765,11 @@ def build_comparison_report(
 
 
 def run_full_experiment(csv_path: Path | None = None) -> dict[str, Any]:
-    """Run end-to-end 2024 tuning, PCA & PyTorch AE experiments, and persist models + reports."""
     target_csv = Path(csv_path).resolve() if csv_path else resolve_dataset_path()
     data_sha256 = hashlib.sha256(target_csv.read_bytes()).hexdigest()
 
     raw_df, eval_df, splits = load_panel_and_splits(target_csv)
-    _ = raw_df  # validated 640-row panel
+    _ = raw_df
     train_df, val_df, test_df = splits["train"], splits["val"], splits["test"]
 
     scaler = StandardScaler().fit(train_df[PEER_DEV_FEATURES].to_numpy(dtype=float))
@@ -880,12 +867,10 @@ def run_full_experiment(csv_path: Path | None = None) -> dict[str, Any]:
             },
         }
 
-    # Reproducibility invariant: 500-epoch first 100 epochs must match 100-epoch run identically
     if histories_by_epochs[100] != histories_by_epochs[500][:100]:
         raise AssertionError("Reproducibility check failed: 500-epoch first 100 epochs differ from 100-epoch run")
     print("\n[OK] Deterministic reproducibility verified: history_100 == history_500[:100]")
 
-    # Score full 560-row 2019-2025 panel using AE-500 & PCA
     panel_scores = score_frame(eval_df, scaler, pca, models_by_epochs[500], include_overall_rank=False)
     rank_map_500 = {
         (r[CODE_COL], r[QUARTER_COL]): (int(r["PCA_全年排名"]), int(r["AE_全年排名"]))
@@ -1034,8 +1019,7 @@ def run_full_experiment(csv_path: Path | None = None) -> dict[str, Any]:
 
 
 def check_readiness() -> int:
-    """Inspect environment dependencies, dataset access, and imported model/report artifacts."""
-    print("=== PowerFin-AE Experiment Integration Check ===")
+    print("=== Experiment Integration Check ===")
     print(f"Python        : {sys.version.split()[0]}")
     print(f"Seed / TestYr : seed={RANDOM_SEED}, test_year={TEST_YEAR}")
 
@@ -1067,7 +1051,7 @@ def check_readiness() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="PowerFin-AE PCA & PyTorch Autoencoder experiment engine.")
+    parser = argparse.ArgumentParser(description="PCA and PyTorch autoencoder experiment runner.")
     parser.add_argument(
         "--check",
         action="store_true",

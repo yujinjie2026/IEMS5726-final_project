@@ -65,7 +65,6 @@ RECONCILED_PROFIT_OVERRIDES: dict[tuple[str, str], tuple[float, float]] = {
 
 
 def em_code(stock_code: str) -> str:
-    """Convert 6-digit A-share stock code to Eastmoney prefix format (SH/SZ)."""
     code = stock_code.strip().zfill(6)
     prefix = "SH" if code.startswith("6") else "SZ"
     return f"{prefix}{code}"
@@ -93,7 +92,6 @@ def fetch_company_quarterly_profit(
     stock_code: str,
     iso_dates: list[str],
 ) -> dict[str, dict[str, Any]]:
-    """Fetch quarterly income statement records for one company across all target dates."""
     code_em = em_code(stock_code)
     results: dict[str, dict[str, Any]] = {}
     headers = {"User-Agent": "Mozilla/5.0"}
@@ -215,7 +213,6 @@ def run_fetch(
     mismatch_report_path: Path,
     xlsx_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Fetch quarterly net profits for all 640 rows, update CSVs (and optional XLSX), and detect scope mismatches."""
     with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f)
         rows = list(reader)
@@ -309,7 +306,6 @@ def apply_reconciled_overrides(
     out_copy_path: Path,
     xlsx_path: Path | None = None,
 ) -> int:
-    """Apply official-filing profit overrides offline, sync both CSVs, and optionally write XLSX."""
     with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
         rows = list(csv.DictReader(f))
 
